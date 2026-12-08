@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
  
-    <title>水深測っ太郎 v6.2.1b by Popolo App.com</title>
+    <title>水深測っ太郎 v6.2.2a by Popolo App.com</title>
     <style>
         * { box-sizing: border-box; }
         html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; font-family: sans-serif; background: #f0f4f8; }
@@ -292,7 +292,7 @@
 </div>
 
 <!-- 📱 アプリ名ヘッダー -->
-<div id="app-header">水深測っ太郎 v6.2.1b by Popolo App.com</div>
+<div id="app-header">水深測っ太郎 v6.2.2a by Popolo App.com</div>
 
 <div id="map-container">
     <div id="map"></div>
@@ -543,9 +543,10 @@ let isGridMode = false;
     let measureMarkers = []; 
     let measureLine = null;  
 
-    let sharedCoursePolylines = [];
+   let sharedCoursePolylines = [];
     let sharedCourseMarkers = [];
     let customBoatsList = [];
+    let shapeMarkerOverlays = [];
 
     let recognition = null;
     let isListening = false;
@@ -1275,18 +1276,21 @@ function toggleGridMode() {
         db.ref('objects').on('value', (snapshot) => {
             latestObjects = snapshot.val() || {};
             clearAllCustomBoatsOnMap();
+            clearAllShapeMarkersOnMap();
             sharedCoursePolylines.forEach(p => p.setMap(null));
             sharedCoursePolylines = [];
             
             if (latestObjects) {
                 Object.keys(latestObjects).forEach((key) => {
                     const obj = latestObjects[key];
-                    // 緯度・経度が存在し、かつ通常の文字データ（shape_markerや中継点以外）の場合に描画
                     if (obj && obj.lat && obj.lng) {
-                        if (obj.isTempLinePoint || obj.shape === 'dot' || obj.type === 'shape_marker') {
-                            return; 
+                        if (obj.isTempLinePoint || obj.shape === 'dot') {
+                            return;
                         }
-                        // ★ 虎キング側で設定された assignedLabel または comment を優先的に取得
+                        if (obj.type === 'shape_marker') {
+                            drawShapeMarkerFromTigerKing(obj, key);
+                            return;
+                        }
                         const boatName = obj.assignedLabel || obj.comment || key || "マーク";
                         drawCustomBoat(boatName, parseFloat(obj.lat), parseFloat(obj.lng), false);
                     }
@@ -1828,9 +1832,56 @@ async function handleSaveBoat() {
         if (isInteractive) { map.panTo(pos); document.getElementById('inputBoatLat').value = ''; document.getElementById('inputBoatLng').value = ''; }
     }
 
-    function clearAllCustomBoatsOnMap() {
+  function clearAllCustomBoatsOnMap() {
         customBoatsList.forEach(b => { if (b.marker) b.marker.setMap(null); });
         customBoatsList = [];
+    }
+
+    function clearAllShapeMarkersOnMap() {
+        shapeMarkerOverlays.forEach(m => m.setMap(null));
+        shapeMarkerOverlays = [];
+    }
+
+    function drawShapeMarkerFromTigerKing(obj, key) {
+        if (!map || isNaN(parseFloat(obj.lat)) || isNaN(parseFloat(obj.lng))) return;
+
+        const lat = parseFloat(obj.lat);
+        const lng = parseFloat(obj.lng);
+        const symbol = obj.assignedLabel || '●';
+        const color = obj.color || '#ff3b30';
+        const nameLabel = obj.shapeName || '';
+        const isEmoji = (symbol === '🚤' || symbol === '🚩');
+
+        const svgText = isEmoji ? symbol : symbol;
+        const svg = isEmoji
+            ? `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+                 <text x="16" y="23" text-anchor="middle" font-size="22">${symbol}</text>
+               </svg>`
+            : `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">
+                 <text x="14" y="21" text-anchor="middle" font-size="20" font-weight="bold" fill="${color}" stroke="#ffffff" stroke-width="2.5" paint-order="stroke">${symbol}</text>
+               </svg>`;
+
+        const marker = new google.maps.Marker({
+            position: { lat: lat, lng: lng },
+            map: map,
+            title: nameLabel || symbol,
+            label: nameLabel ? {
+                text: nameLabel,
+                color: '#ffffff',
+                fontWeight: 'bold',
+                fontSize: '11px',
+                className: 'tiger-shape-label'
+            } : null,
+            icon: {
+                url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg),
+                scaledSize: new google.maps.Size(isEmoji ? 26 : 24, isEmoji ? 26 : 24),
+                anchor: new google.maps.Point(isEmoji ? 13 : 12, isEmoji ? 13 : 12),
+                labelOrigin: new google.maps.Point(isEmoji ? 28 : 26, isEmoji ? 13 : 12)
+            },
+            zIndex: 1600
+        });
+
+        shapeMarkerOverlays.push(marker);
     }
 
   async function handleDeleteBoat() {
