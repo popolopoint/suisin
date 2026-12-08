@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
  
-    <title>水深測っ太郎 v6.2.0u by Popolo App.com</title>
+    <title>水深測っ太郎 v6.2.1 by Popolo App.com</title>
     <style>
         * { box-sizing: border-box; }
         html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; font-family: sans-serif; background: #f0f4f8; }
@@ -292,7 +292,7 @@
 </div>
 
 <!-- 📱 アプリ名ヘッダー -->
-<div id="app-header">水深測っ太郎 v6.2.0u by Popolo App.com</div>
+<div id="app-header">水深測っ太郎 v6.2.1 by Popolo App.com</div>
 
 <div id="map-container">
     <div id="map"></div>
@@ -730,13 +730,20 @@ let isGridMode = false;
         setTimeout(() => { if (map) google.maps.event.trigger(map, 'resize'); }, 300);
     }
 
-    function toggleHazardMode() {
+   
+
+
+function toggleHazardMode() {
+        // 0: 無表示 / 1: 水深表示 / 2: 通し記号表示
         hazardModeState = (hazardModeState + 1) % 3;
         const btn = document.getElementById('hazard-filter-btn');
-        if (hazardModeState === 0 || hazardModeState === 1) btn.classList.add('active');
-        else btn.classList.remove('active');
+        if (btn) {
+            if (hazardModeState === 1 || hazardModeState === 2) btn.classList.add('active');
+            else btn.classList.remove('active');
+        }
         refreshMarkersOnMap();
     }
+
 
     function zoomMap(delta) { if (map) map.setZoom(map.getZoom() + delta); }
     function panMap(x, y) { if (map) map.panBy(x * 150, y * 150); }
@@ -1498,16 +1505,24 @@ function calculateTideAndRefresh() {
             const isRock = (pType === "岩");
             const isPost = (pType === "杭");
             const isFlat = (!pType || pType === "" || (!isBigRock && !isRock && !isPost));
-            const rawPrefix = isFlat ? "" : (p[1] ? String(p[1]).trim() : "");
-            
-            if (hazardModeState === 0 || hazardModeState === 1) {
-                if (isFlat) return;
+            const serialCode = p[1] ? String(p[1]).trim() : "";
+            const rawPrefix = isFlat ? "" : serialCode;
+
+            // 通し記号表示(2)のときは危険物のみ対象（必要ならここは調整可能）
+            if (hazardModeState === 2 && isFlat) {
+                return;
             }
 
-            let labelText = (hazardModeState === 1) ? rawPrefix : "";
             const rawDepth = parseFloat(p[4]) || 0;
             const baseDepth = parseFloat(p[5]) || 0;
             const simDepth = baseDepth + currentSelectedTide;
+
+            let labelText = "";
+            if (hazardModeState === 1) {
+                labelText = `${Math.round(simDepth)}`;
+            } else if (hazardModeState === 2) {
+                labelText = serialCode;
+            }
             
             createMarker({
                 id: p[0], lat: lat, lng: lng, rawDepth: rawDepth, 
@@ -1528,15 +1543,17 @@ function calculateTideAndRefresh() {
         else if (isRock) { sym = "M 0,-1.1 L 1.2,1 L -1.2,1 Z"; currentScale = 7; } 
         else if (isPost) { sym = "M 0,-1.2 L 1,0 L 0,1.2 L -1,0 Z"; currentScale = 7; }
 
-        let markerLabel = null;
+     let markerLabel = null;
         const currentZoom = map ? map.getZoom() : 19;
-        const showLabelCondition = (hazardModeState === 1) ? true : (currentZoom >= 18 && !d.isFlat);
+        const showLabelCondition = (hazardModeState === 1 || hazardModeState === 2)
+            ? true
+            : (currentZoom >= 18 && !d.isFlat);
 
         if (d.labelText && showLabelCondition) {
             markerLabel = {
                 text: d.labelText,
                 color: getContrastColor(getDepthColor(d.simDepth, d.rawDepth)),
-                fontWeight: "bold", fontSize: "13px"
+                fontWeight: "bold", fontSize: hazardModeState === 1 ? "11px" : "13px"
             };
         }
 
