@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
  
-    <title>水深測っ太郎 v6.2.0u by Popolo App.com</title>
+    <title>水深測っ太郎 v6.2.1b by Popolo App.com</title>
     <style>
         * { box-sizing: border-box; }
         html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; font-family: sans-serif; background: #f0f4f8; }
@@ -292,7 +292,7 @@
 </div>
 
 <!-- 📱 アプリ名ヘッダー -->
-<div id="app-header">水深測っ太郎 v6.2.0u by Popolo App.com</div>
+<div id="app-header">水深測っ太郎 v6.2.1b by Popolo App.com</div>
 
 <div id="map-container">
     <div id="map"></div>
@@ -419,11 +419,14 @@
     <button class="menu-main-btn" onclick="toggleSubMenu()" id="menu-btn" title="メニュー">🍔</button>
 <div class="sub-menu-container" id="sub-menu">
         <button class="sub-menu-btn" onclick="openManualModal()" title="使い方マニュアル">❓</button>
-        <button class="sub-menu-btn hazard" id="hazard-filter-btn" onclick="toggleHazardMode()" title="表示切り替え（危険物のみ/番号つき/すべて）">⚠️</button>
+        
+        <button class="sub-menu-btn hazard" id="hazard-filter-btn" onclick="toggleHazardMode()" title="表示切り替え（無表示/水深表示/通し記号表示）" style="font-size: 16px; font-weight: bold;">123</button>
+        
         <button class="sub-menu-btn" id="measure-btn" onclick="toggleMeasureMode()" title="距離を測る">📏</button>
         <button class="sub-menu-btn" id="grid-toggle-btn" onclick="toggleGridMode()" title="グリッド線 表示/非表示">🔲</button>
         <button class="sub-menu-btn" onclick="toggleMapStyle()" title="背景切り替え（通常/白/航空写真）">🗺️</button>
         <button class="sub-menu-btn active" id="legend-toggle-sub-btn" onclick="toggleLegend()" title="凡例表示/非表示">📊</button>
+    　　<button class="sub-menu-btn active" id="my-loc-toggle-btn" onclick="toggleMyLocationDisplay()" title="自分の位置（青い丸）の表示/非表示">🔵</button>
     </div>
 
     <button class="measure-clear-btn" id="measure-clear-btn" onclick="clearMeasure()">距離<br>消去</button>
@@ -523,6 +526,7 @@
     let map, markers = [], allPointsData = [], currentSelectedTide = 0;
     let fullTideMasterData = [];
     let myLocationMarker = null;
+    let showMyLocation = true;
     let selectedType = "平地";
     let mapStyleMode = 0; 
 
@@ -730,13 +734,20 @@ let isGridMode = false;
         setTimeout(() => { if (map) google.maps.event.trigger(map, 'resize'); }, 300);
     }
 
-    function toggleHazardMode() {
+   
+
+
+function toggleHazardMode() {
+        // 0: 無表示 / 1: 水深表示 / 2: 通し記号表示
         hazardModeState = (hazardModeState + 1) % 3;
         const btn = document.getElementById('hazard-filter-btn');
-        if (hazardModeState === 0 || hazardModeState === 1) btn.classList.add('active');
-        else btn.classList.remove('active');
+        if (btn) {
+            if (hazardModeState === 1 || hazardModeState === 2) btn.classList.add('active');
+            else btn.classList.remove('active');
+        }
         refreshMarkersOnMap();
     }
+
 
     function zoomMap(delta) { if (map) map.setZoom(map.getZoom() + delta); }
     function panMap(x, y) { if (map) map.panBy(x * 150, y * 150); }
@@ -1363,11 +1374,23 @@ function toggleGridMode() {
         }
     }
 
+    function toggleMyLocationDisplay() {
+        showMyLocation = !showMyLocation;
+        const btn = document.getElementById('my-loc-toggle-btn');
+        if (btn) {
+            if (showMyLocation) btn.classList.add('active');
+            else btn.classList.remove('active');
+        }
+        if (myLocationMarker) {
+            myLocationMarker.setMap(showMyLocation ? map : null);
+        }
+    }
+
     function updateMyLocationOnlyMarker(pos) {
         const latLng = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         if (!myLocationMarker) {
             myLocationMarker = new google.maps.Marker({
-                position: latLng, map: map,
+                position: latLng, map: showMyLocation ? map : null,
                 icon: { path: google.maps.SymbolPath.CIRCLE, fillColor: '#4285F4', fillOpacity: 1, scale: 8, strokeColor: 'white', strokeWeight: 2 },
                 title: "現在地", zIndex: 2000 
             });
@@ -1379,7 +1402,7 @@ function toggleGridMode() {
             const latLng = { lat: pos.coords.latitude, lng: pos.coords.longitude };
             if (!myLocationMarker) {
                 myLocationMarker = new google.maps.Marker({
-                    position: latLng, map: map,
+                    position: latLng, map: showMyLocation ? map : null,
                     icon: { path: google.maps.SymbolPath.CIRCLE, fillColor: '#4285F4', fillOpacity: 1, scale: 8, strokeColor: 'white', strokeWeight: 2 },
                     title: "現在地", zIndex: 2000 
                 });
@@ -1498,16 +1521,24 @@ function calculateTideAndRefresh() {
             const isRock = (pType === "岩");
             const isPost = (pType === "杭");
             const isFlat = (!pType || pType === "" || (!isBigRock && !isRock && !isPost));
-            const rawPrefix = isFlat ? "" : (p[1] ? String(p[1]).trim() : "");
-            
-            if (hazardModeState === 0 || hazardModeState === 1) {
-                if (isFlat) return;
+            const serialCode = p[1] ? String(p[1]).trim() : "";
+            const rawPrefix = isFlat ? "" : serialCode;
+
+            // 通し記号表示(2)のときは危険物のみ対象（必要ならここは調整可能）
+            if (hazardModeState === 2 && isFlat) {
+                return;
             }
 
-            let labelText = (hazardModeState === 1) ? rawPrefix : "";
             const rawDepth = parseFloat(p[4]) || 0;
             const baseDepth = parseFloat(p[5]) || 0;
             const simDepth = baseDepth + currentSelectedTide;
+
+            let labelText = "";
+            if (hazardModeState === 1) {
+                labelText = `${Math.round(simDepth)}`;
+            } else if (hazardModeState === 2) {
+                labelText = serialCode;
+            }
             
             createMarker({
                 id: p[0], lat: lat, lng: lng, rawDepth: rawDepth, 
@@ -1528,15 +1559,18 @@ function calculateTideAndRefresh() {
         else if (isRock) { sym = "M 0,-1.1 L 1.2,1 L -1.2,1 Z"; currentScale = 7; } 
         else if (isPost) { sym = "M 0,-1.2 L 1,0 L 0,1.2 L -1,0 Z"; currentScale = 7; }
 
-        let markerLabel = null;
+     let markerLabel = null;
         const currentZoom = map ? map.getZoom() : 19;
-        const showLabelCondition = (hazardModeState === 1) ? true : (currentZoom >= 18 && !d.isFlat);
+        const showLabelCondition = (hazardModeState === 1 || hazardModeState === 2)
+            ? true
+            : (currentZoom >= 18 && !d.isFlat);
 
-        if (d.labelText && showLabelCondition) {
+      if (d.labelText && showLabelCondition) {
             markerLabel = {
                 text: d.labelText,
-                color: getContrastColor(getDepthColor(d.simDepth, d.rawDepth)),
-                fontWeight: "bold", fontSize: "13px"
+                color: hazardModeState === 1 ? "#000000" : getContrastColor(getDepthColor(d.simDepth, d.rawDepth)),
+                fontWeight: "bold",
+                fontSize: hazardModeState === 1 ? "22px" : "13px"
             };
         }
 
