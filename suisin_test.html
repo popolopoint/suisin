@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
  
-    <title>水深測っ太郎 v6.2.1 by Popolo App.com</title>
+    <title>水深測っ太郎 v6.2.1a by Popolo App.com</title>
     <style>
         * { box-sizing: border-box; }
         html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; font-family: sans-serif; background: #f0f4f8; }
@@ -292,7 +292,7 @@
 </div>
 
 <!-- 📱 アプリ名ヘッダー -->
-<div id="app-header">水深測っ太郎 v6.2.1 by Popolo App.com</div>
+<div id="app-header">水深測っ太郎 v6.2.1a by Popolo App.com</div>
 
 <div id="map-container">
     <div id="map"></div>
@@ -419,7 +419,9 @@
     <button class="menu-main-btn" onclick="toggleSubMenu()" id="menu-btn" title="メニュー">🍔</button>
 <div class="sub-menu-container" id="sub-menu">
         <button class="sub-menu-btn" onclick="openManualModal()" title="使い方マニュアル">❓</button>
-        <button class="sub-menu-btn hazard" id="hazard-filter-btn" onclick="toggleHazardMode()" title="表示切り替え（危険物のみ/番号つき/すべて）">⚠️</button>
+        
+        <button class="sub-menu-btn hazard" id="hazard-filter-btn" onclick="toggleHazardMode()" title="表示切り替え（無表示/水深表示/通し記号表示）" style="font-size: 16px; font-weight: bold;">123</button>
+        
         <button class="sub-menu-btn" id="measure-btn" onclick="toggleMeasureMode()" title="距離を測る">📏</button>
         <button class="sub-menu-btn" id="grid-toggle-btn" onclick="toggleGridMode()" title="グリッド線 表示/非表示">🔲</button>
         <button class="sub-menu-btn" onclick="toggleMapStyle()" title="背景切り替え（通常/白/航空写真）">🗺️</button>
@@ -1549,11 +1551,12 @@ function calculateTideAndRefresh() {
             ? true
             : (currentZoom >= 18 && !d.isFlat);
 
-        if (d.labelText && showLabelCondition) {
+      if (d.labelText && showLabelCondition) {
             markerLabel = {
                 text: d.labelText,
-                color: getContrastColor(getDepthColor(d.simDepth, d.rawDepth)),
-                fontWeight: "bold", fontSize: hazardModeState === 1 ? "11px" : "13px"
+                color: hazardModeState === 1 ? "#000000" : getContrastColor(getDepthColor(d.simDepth, d.rawDepth)),
+                fontWeight: "bold",
+                fontSize: hazardModeState === 1 ? "22px" : "13px"
             };
         }
 
