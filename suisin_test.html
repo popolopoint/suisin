@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
  
-    <title>水深測っ太郎 v6.2.2f by Popolo App.com</title>
+    <title>水深測っ太郎 v6.2.2e by Popolo App.com</title>
     <style>
         * { box-sizing: border-box; }
         html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; font-family: sans-serif; background: #f0f4f8; }
@@ -292,7 +292,7 @@
 </div>
 
 <!-- 📱 アプリ名ヘッダー -->
-<div id="app-header">水深測っ太郎 v6.2.2f by Popolo App.com</div>
+<div id="app-header">水深測っ太郎 v6.2.2e by Popolo App.com</div>
 
 <div id="map-container">
     <div id="map"></div>
@@ -1273,79 +1273,7 @@ function toggleGridMode() {
 
         syncData(true);
 
-        
         let latestObjects = {};
-        let latestCustomLines = null;
-
-        function renderCustomLines(lines) {
-            sharedCoursePolylines.forEach(p => p.setMap(null));
-            sharedCoursePolylines = [];
-
-            if (!lines || !map) return;
-
-            Object.keys(lines).forEach((lineId) => {
-                const l = lines[lineId];
-                if (!l) return;
-
-                let p1 = null;
-                let p2 = null;
-
-                if (l.fromLat !== undefined && l.fromLng !== undefined) {
-                    p1 = { lat: Number(l.fromLat), lng: Number(l.fromLng) };
-                } else if (l.from && latestObjects[l.from]) {
-                    p1 = { lat: Number(latestObjects[l.from].lat), lng: Number(latestObjects[l.from].lng) };
-                }
-
-                if (l.toLat !== undefined && l.toLng !== undefined) {
-                    p2 = { lat: Number(l.toLat), lng: Number(l.toLng) };
-                } else if (l.to && latestObjects[l.to]) {
-                    p2 = { lat: Number(latestObjects[l.to].lat), lng: Number(latestObjects[l.to].lng) };
-                }
-
-                if (!p1 || !p2 || isNaN(p1.lat) || isNaN(p1.lng) || isNaN(p2.lat) || isNaN(p2.lng)) return;
-
-                const lineSymbol = {
-                    path: 'M 0,-1 0,1',
-                    strokeOpacity: 1,
-                    scale: 3
-                };
-
-                const icons = [];
-                if (l.type === 'dashed') {
-                    icons.push({
-                        icon: lineSymbol,
-                        offset: '0',
-                        repeat: '10px'
-                    });
-                }
-                if (l.endArrow || l.type === 'arrow' || l.arrow === true || l.hasArrow) {
-                    icons.push({
-                        icon: {
-                            path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
-                            scale: 4,
-                            fillColor: l.color || '#ffffff',
-                            fillOpacity: 1,
-                            strokeColor: l.color || '#ffffff',
-                            strokeWeight: 1.5
-                        },
-                        offset: '100%'
-                    });
-                }
-
-                const polyline = new google.maps.Polyline({
-                    path: [p1, p2],
-                    geodesic: true,
-                    strokeColor: l.color || '#ffffff',
-                    strokeOpacity: l.type === 'dashed' ? 0 : 0.8,
-                    strokeWeight: 3,
-                    icons: icons,
-                    map: map,
-                    zIndex: 1400
-                });
-
-                sharedCoursePolylines.push(polyline);
-            });
-        }
 
         db.ref('objects').on('value', (snapshot) => {
             latestObjects = snapshot.val() || {};
@@ -1353,7 +1281,7 @@ function toggleGridMode() {
             clearAllShapeMarkersOnMap();
             sharedCoursePolylines.forEach(p => p.setMap(null));
             sharedCoursePolylines = [];
-
+            
             if (latestObjects) {
                 Object.keys(latestObjects).forEach((key) => {
                     const obj = latestObjects[key];
@@ -1370,16 +1298,64 @@ function toggleGridMode() {
                     }
                 });
             }
-
-            if (latestCustomLines) {
-                renderCustomLines(latestCustomLines);
-            }
         });
 
         db.ref('custom_lines').on('value', (lineSnapshot) => {
-            latestCustomLines = lineSnapshot.val();
-            renderCustomLines(latestCustomLines);
-        });});
+            sharedCoursePolylines.forEach(p => p.setMap(null));
+            sharedCoursePolylines = [];
+
+            const lines = lineSnapshot.val();
+            if (!lines) return;
+
+            Object.keys(lines).forEach((lineId) => {
+                const l = lines[lineId];
+                if (latestObjects[l.from] && latestObjects[l.to]) {
+                    const p1 = { lat: latestObjects[l.from].lat, lng: latestObjects[l.from].lng };
+                    const p2 = { lat: latestObjects[l.to].lat, lng: latestObjects[l.to].lng };
+
+                    const lineSymbol = {
+                        path: 'M 0,-1 0,1',
+                        strokeOpacity: 1,
+                        scale: 3
+                    };
+
+                    const icons = [];
+                    if (l.type === 'dashed') {
+                        icons.push({
+                            icon: lineSymbol,
+                            offset: '0',
+                            repeat: '10px'
+                        });
+                    }
+                    if (l.type === 'arrow' || l.arrow === true || l.hasArrow) {
+                        icons.push({
+                            icon: {
+                                path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
+                                scale: 4,
+                                fillColor: l.color || '#ffffff',
+                                fillOpacity: 1,
+                                strokeColor: l.color || '#ffffff',
+                                strokeWeight: 1.5
+                            },
+                            offset: '100%'
+                        });
+                    }
+
+                    const polyline = new google.maps.Polyline({
+                        path: [p1, p2],
+                        geodesic: true,
+                        strokeColor: l.color || '#ffffff',
+                        strokeOpacity: l.type === 'dashed' ? 0 : 0.8,
+                        strokeWeight: 3,
+                        icons: icons,
+                        map: map,
+                        zIndex: 1400
+                    });
+
+                    sharedCoursePolylines.push(polyline);
+                }
+            });
+        });
     };
 
 
